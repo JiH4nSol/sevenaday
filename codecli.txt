@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -e
+
+# ====== РЕДАКТИРУЙ ПЕРЕМЕННЫЕ НИЖЕ ======
+OWNER_KEYPAIR=~/realestate-keypair.json   # куда сохранится owner
+INVESTOR1_PUBKEY=PUT_INVESTOR1_PUBKEY_HERE
+INVESTOR2_PUBKEY=PUT_INVESTOR2_PUBKEY_HERE
+MINT_DECIMALS=0
+MINT_SUPPLY=1000000
+# =======================================
+
+# switch to devnet
+solana config set --url https://api.devnet.solana.com
+
+# create owner keypair if not exist
+if [ ! -f "$OWNER_KEYPAIR" ]; then
+  solana-keygen new --outfile $OWNER_KEYPAIR --no-bip39-passphrase --force
+fi
+solana config set --keypair $OWNER_KEYPAIR
+
+echo "Owner pubkey:"
+solana-keygen pubkey $OWNER_KEYPAIR
+
+echo "Airdrop 2 SOL to owner..."
+solana airdrop 2
+
+echo "Creating token..."
+MINT_ADDR=$(spl-token create-token --decimals $MINT_DECIMALS | awk '{print $2}')
+echo "MINT = $MINT_ADDR"
+
+echo "Creating token account for owner..."
+spl-token create-account $MINT_ADDR
+
+echo "Minting $MINT_SUPPLY tokens..."
+spl-token mint $MINT_ADDR $MINT_SUPPLY
+
+echo "Balance now:"
+spl-token balance $MINT_ADDR
+
+if [ -n "$INVESTOR1_PUBKEY" ]; then
+  echo "Transfer 10000 to investor1 ($INVESTOR1_PUBKEY)..."
+  spl-token transfer $MINT_ADDR 10000 $INVESTOR1_PUBKEY --fund-recipient
+fi
+
+if [ -n "$INVESTOR2_PUBKEY" ]; then
+  echo "Transfer 5000 to investor2 ($INVESTOR2_PUBKEY)..."
+  spl-token transfer $MINT_ADDR 5000 $INVESTOR2_PUBKEY --fund-recipient
+fi
+
+echo "Final accounts:"
+spl-token accounts
+echo "Done. MINT address: $MINT_ADDR"
